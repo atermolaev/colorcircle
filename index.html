@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Цветовой круг</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #1a1a2e;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      color: #e0e0e0;
+      gap: 28px;
+      padding: 40px 0;
+    }
+
+    h1 {
+      font-size: 1.4rem;
+      font-weight: 300;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: #a0a0c0;
+    }
+
+    .wheel-wrapper {
+      position: relative;
+      cursor: crosshair;
+      filter: drop-shadow(0 0 32px rgba(120, 80, 255, 0.25));
+    }
+
+    #colorWheel {
+      display: block;
+      border-radius: 50%;
+    }
+
+    #lineOverlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      width: 428px;
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .slider-row label {
+      font-size: 0.78rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #8080a0;
+      width: 70px;
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1;
+      height: 6px;
+      border-radius: 3px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    #lightnessSlider {
+      background: linear-gradient(to right, #000, #7f7f7f, #fff);
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid #555;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.5);
+      cursor: pointer;
+    }
+
+    .mode-switcher {
+      display: flex;
+      gap: 6px;
+      flex: 1;
+    }
+
+    .mode-btn {
+      flex: 1;
+      background: #2a2a4a;
+      border: 1px solid #4a4a6a;
+      color: #8080a0;
+      border-radius: 6px;
+      padding: 5px 0;
+      font-size: 0.85rem;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .mode-btn:hover:not(.active) {
+      background: #3a3a6a;
+      color: #c0c0e0;
+    }
+
+    .mode-btn.active {
+      background: #4a4a8a;
+      border-color: #7070b0;
+      color: #ffffff;
+    }
+
+    #color-blocks {
+      display: flex;
+      flex-direction: row;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .info-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      background: #12122a;
+      border: 1px solid #2a2a4a;
+      border-radius: 12px;
+      padding: 14px 16px;
+      min-width: 130px;
+    }
+
+    .color-swatch {
+      width: 56px;
+      height: 56px;
+      border-radius: 8px;
+      flex-shrink: 0;
+      background: #808080;
+      border: 2px solid #3a3a5a;
+      transition: background 0.1s;
+    }
+
+    .color-values {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+
+    .color-values span {
+      font-size: 0.82rem;
+      font-family: 'Consolas', 'Courier New', monospace;
+      color: #c0c0d8;
+    }
+
+    .color-values span b {
+      color: #7070b0;
+      font-weight: 400;
+      margin-right: 6px;
+    }
+
+    .copy-btn {
+      background: #2a2a4a;
+      border: 1px solid #4a4a6a;
+      color: #a0a0c0;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      letter-spacing: 0.06em;
+      transition: background 0.15s, color 0.15s;
+      white-space: nowrap;
+      align-self: stretch;
+      text-align: center;
+    }
+
+    .copy-btn:hover { background: #3a3a6a; color: #e0e0ff; }
+    .copy-btn.copied { background: #1a4a2a; border-color: #3a8a5a; color: #80e0a0; }
+
+    .make-master-btn {
+      display: none;
+      background: #2a2a4a;
+      border: 1px solid #5050a0;
+      color: #a0a0d0;
+      border-radius: 6px;
+      padding: 5px 0;
+      font-size: 0.75rem;
+      cursor: pointer;
+      letter-spacing: 0.05em;
+      transition: background 0.15s, color 0.15s;
+      width: 100%;
+      text-align: center;
+      font-family: inherit;
+    }
+    .make-master-btn:hover { background: #4a4a8a; color: #fff; }
+    .fixed-active .info-panel .make-master-btn { display: block; visibility: hidden; }
+    .fixed-active .info-panel:not(.is-master):hover .make-master-btn { visibility: visible; }
+
+    #circle-popup {
+      position: absolute;
+      display: none;
+      z-index: 10;
+      background: rgba(18, 18, 42, 0.96);
+      border: 1px solid #5050a0;
+      border-radius: 8px;
+      padding: 5px 10px;
+      pointer-events: auto;
+      transform: translateY(-50%);
+      white-space: nowrap;
+      overflow: visible;
+    }
+    #circle-popup::before {
+      content: '';
+      position: absolute;
+      right: 100%;
+      top: 50%;
+      transform: translateY(-50%);
+      border: 7px solid transparent;
+      border-right-color: #5050a0;
+    }
+    #circle-popup::after {
+      content: '';
+      position: absolute;
+      right: calc(100% - 1px);
+      top: 50%;
+      transform: translateY(-50%);
+      border: 6px solid transparent;
+      border-right-color: rgba(18, 18, 42, 0.96);
+    }
+    #circle-popup button {
+      background: #2a2a4a;
+      border: 1px solid #5050a0;
+      color: #a0a0d0;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 0.78rem;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      font-family: inherit;
+      transition: background 0.15s, color 0.15s;
+    }
+    #circle-popup button:hover { background: #4a4a8a; color: #fff; }
+  </style>
+</head>
+<body>
+
+<h1>Цветовой круг</h1>
+
+<div class="wheel-wrapper" id="wheelWrapper">
+  <canvas id="colorWheel" width="428" height="428"></canvas>
+  <canvas id="lineOverlay" width="428" height="428"></canvas>
+  <div id="circle-popup"><button id="circle-popup-btn">Сделать главной</button></div>
+</div>
+
+<div class="controls">
+  <div class="slider-row">
+    <label>Яркость</label>
+    <input type="range" id="lightnessSlider" min="0" max="100" value="50">
+  </div>
+  <div class="slider-row">
+    <label>Линии</label>
+    <div class="mode-switcher">
+      <button class="mode-btn active" data-mode="1">1</button>
+      <button class="mode-btn" data-mode="3">3</button>
+      <button class="mode-btn" data-mode="5">5</button>
+    </div>
+  </div>
+  <div class="slider-row">
+    <label>Режим</label>
+    <div class="mode-switcher">
+      <button class="mode-btn active" data-sel="free">Свободный</button>
+      <button class="mode-btn" data-sel="fixed">Фиксированный</button>
+    </div>
+  </div>
+</div>
+
+<div id="color-blocks"></div>
+
+<script>
+  const canvas = document.getElementById('colorWheel');
+  const ctx = canvas.getContext('2d');
+  const overlayCanvas = document.getElementById('lineOverlay');
+  const overlayCtx = overlayCanvas.getContext('2d');
+  const lightnessSlider = document.getElementById('lightnessSlider');
+  const circlePopup = document.getElementById('circle-popup');
+  const circlePopupBtn = document.getElementById('circle-popup-btn');
+
+  const CIRCLE_R = 20;
+  const CX = canvas.width / 2;   // 214 — центр увеличенного холста
+  const CY = canvas.height / 2;
+  const RADIUS = CX - CIRCLE_R - 4; // 190 — радиус колеса, с отступом для маркеров
+  const MAX_DIST = RADIUS - 3;
+
+  let lightness = 0.5;
+  let lineMode = 1;
+  let hasLines = false;
+  let circles = [];
+  let draggingIndex = -1;
+  let colorBlocks = [];
+  let fixedMode = false;
+  let masterIndex = 0;
+  let dragStartPos = null;
+  let dragStartCircle = -1;
+  let popupTargetIndex = -1;
+  let popupHideTimer = null;
+
+  function hslToRgb(h, s, l) {
+    const a = s * Math.min(l, 1 - l);
+    const f = n => { const k = (n + h / 30) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+    return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
+  }
+
+  function toHex(r, g, b) {
+    return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+  }
+
+  function drawWheel() {
+    const imageData = ctx.createImageData(canvas.width, canvas.height);
+    const data = imageData.data;
+    for (let y = 0; y < canvas.height; y++) {
+      for (let x = 0; x < canvas.width; x++) {
+        const dx = x - CX, dy = y - CY;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist > RADIUS) continue;
+        const hue = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+        const [r, g, b] = hslToRgb(hue, dist / RADIUS, lightness);
+        const alpha = dist > RADIUS - 1 ? Math.round(255 * (RADIUS - dist)) : 255;
+        const i = (y * canvas.width + x) * 4;
+        data[i] = r; data[i+1] = g; data[i+2] = b; data[i+3] = alpha;
+      }
+    }
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.putImageData(imageData, 0, 0);
+  }
+
+  function getColorAt(x, y) {
+    const dx = x - CX, dy = y - CY;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    if (dist > RADIUS) return null;
+    const hue = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+    const [r, g, b] = hslToRgb(hue, dist / RADIUS, lightness);
+    return { r, g, b, h: hue, s: dist / RADIUS, l: lightness };
+  }
+
+  function buildColorBlocks() {
+    const container = document.getElementById('color-blocks');
+    container.innerHTML = Array.from({ length: lineMode }, () => `
+      <div class="info-panel">
+        <div class="color-swatch"></div>
+        <div class="color-values">
+          <span><b>HEX</b><span class="v-hex">#808080</span></span>
+          <span><b>RGB</b><span class="v-rgb">128, 128, 128</span></span>
+          <span><b>HSL</b><span class="v-hsl">0°, 0%, 50%</span></span>
+        </div>
+        <button class="copy-btn">Копировать</button>
+        <button class="make-master-btn">Сделать главной</button>
+      </div>
+    `).join('');
+
+    colorBlocks = Array.from(container.querySelectorAll('.info-panel')).map((panel, i) => {
+      const btn = panel.querySelector('.copy-btn');
+      const hexEl = panel.querySelector('.v-hex');
+      btn.addEventListener('click', () => {
+        navigator.clipboard.writeText(hexEl.textContent).then(() => {
+          btn.textContent = 'Скопировано!';
+          btn.classList.add('copied');
+          setTimeout(() => { btn.textContent = 'Копировать'; btn.classList.remove('copied'); }, 1800);
+        });
+      });
+      panel.querySelector('.make-master-btn').addEventListener('click', () => {
+        masterIndex = i;
+        updateMasterState();
+        drawLines();
+      });
+      return {
+        panel,
+        swatch: panel.querySelector('.color-swatch'),
+        hex: hexEl,
+        rgb: panel.querySelector('.v-rgb'),
+        hsl: panel.querySelector('.v-hsl'),
+      };
+    });
+
+    updateMasterState();
+  }
+
+  function updateMasterState() {
+    const container = document.getElementById('color-blocks');
+    container.classList.toggle('fixed-active', fixedMode);
+    colorBlocks.forEach((block, i) => {
+      block.panel.classList.toggle('is-master', fixedMode && i === masterIndex);
+    });
+    if (!fixedMode) hideCirclePopupNow();
+  }
+
+  function showCirclePopup(index) {
+    clearTimeout(popupHideTimer);
+    popupTargetIndex = index;
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = rect.width / canvas.width;
+    const scaleY = rect.height / canvas.height;
+    const { angle, dist } = circles[index];
+    const cx = (CX + Math.cos(angle) * dist) * scaleX;
+    const cy = (CY + Math.sin(angle) * dist) * scaleY;
+    circlePopup.style.left = (cx + CIRCLE_R * scaleX + 4) + 'px';
+    circlePopup.style.top = cy + 'px';
+    circlePopup.style.display = 'block';
+  }
+
+  function scheduleHideCirclePopup() {
+    clearTimeout(popupHideTimer);
+    popupHideTimer = setTimeout(() => {
+      circlePopup.style.display = 'none';
+      popupTargetIndex = -1;
+    }, 130);
+  }
+
+  function hideCirclePopupNow() {
+    clearTimeout(popupHideTimer);
+    circlePopup.style.display = 'none';
+    popupTargetIndex = -1;
+  }
+
+  function drawMasterMarker(cx, cy) {
+    const starR = 5.5, innerR = 2.2;
+    overlayCtx.beginPath();
+    for (let p = 0; p < 8; p++) {
+      const a = (p * Math.PI / 4) - Math.PI / 2;
+      const r = p % 2 === 0 ? starR : innerR;
+      const sx = cx + Math.cos(a) * r;
+      const sy = cy + Math.sin(a) * r;
+      p === 0 ? overlayCtx.moveTo(sx, sy) : overlayCtx.lineTo(sx, sy);
+    }
+    overlayCtx.closePath();
+    overlayCtx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+    overlayCtx.fill();
+  }
+
+  function drawLines() {
+    overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+    if (!hasLines) return;
+
+    for (let i = 0; i < circles.length; i++) {
+      const { angle, dist } = circles[i];
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      const endX = CX + cos * dist;
+      const endY = CY + sin * dist;
+
+      const lineEnd = dist - CIRCLE_R;
+      if (lineEnd > 0) {
+        overlayCtx.beginPath();
+        overlayCtx.moveTo(CX, CY);
+        overlayCtx.lineTo(CX + cos * lineEnd, CY + sin * lineEnd);
+        overlayCtx.strokeStyle = 'white';
+        overlayCtx.lineWidth = 2;
+        overlayCtx.stroke();
+      }
+
+      const color = getColorAt(endX, endY);
+      overlayCtx.beginPath();
+      overlayCtx.arc(endX, endY, CIRCLE_R, 0, 2 * Math.PI);
+      overlayCtx.fillStyle = color ? toHex(color.r, color.g, color.b) : '#808080';
+      overlayCtx.fill();
+      overlayCtx.strokeStyle = 'white';
+      overlayCtx.lineWidth = 2.5;
+      overlayCtx.stroke();
+
+      if (fixedMode && i === masterIndex) {
+        drawMasterMarker(endX, endY);
+      }
+
+      if (color && colorBlocks[i]) {
+        const hex = toHex(color.r, color.g, color.b);
+        colorBlocks[i].swatch.style.background = hex;
+        colorBlocks[i].hex.textContent = hex;
+        colorBlocks[i].rgb.textContent = `${color.r}, ${color.g}, ${color.b}`;
+        colorBlocks[i].hsl.textContent = `${Math.round(color.h)}°, ${Math.round(color.s * 100)}%, ${Math.round(color.l * 100)}%`;
+      }
+    }
+  }
+
+  function initCircles(baseAngle) {
+    const step = (2 * Math.PI) / lineMode;
+    circles = Array.from({ length: lineMode }, (_, i) => ({
+      angle: baseAngle + i * step,
+      dist: MAX_DIST,
+    }));
+  }
+
+  function getCanvasPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: (clientX - rect.left) * (canvas.width / rect.width),
+      y: (clientY - rect.top) * (canvas.height / rect.height),
+    };
+  }
+
+  // Returns index of circle whose center is within hit radius of pos, or -1
+  function hitTest(pos) {
+    for (let i = 0; i < circles.length; i++) {
+      const cx = CX + Math.cos(circles[i].angle) * circles[i].dist;
+      const cy = CY + Math.sin(circles[i].angle) * circles[i].dist;
+      if (Math.sqrt((pos.x - cx) ** 2 + (pos.y - cy) ** 2) <= CIRCLE_R + 6) return i;
+    }
+    return -1;
+  }
+
+  function nearestCircle(pos) {
+    let nearest = 0, minD = Infinity;
+    circles.forEach(({ angle, dist }, i) => {
+      const cx = CX + Math.cos(angle) * dist;
+      const cy = CY + Math.sin(angle) * dist;
+      const d = Math.sqrt((pos.x - cx) ** 2 + (pos.y - cy) ** 2);
+      if (d < minD) { minD = d; nearest = i; }
+    });
+    return nearest;
+  }
+
+  function applyDrag(pos, index) {
+    const dx = pos.x - CX, dy = pos.y - CY;
+    const newAngle = Math.atan2(dy, dx);
+    const newDist = Math.min(Math.sqrt(dx * dx + dy * dy), MAX_DIST);
+
+    if (!fixedMode || circles.length <= 1) {
+      circles[index].angle = newAngle;
+      circles[index].dist = newDist;
+      drawLines();
+      return;
+    }
+
+    const rank = (index - masterIndex + circles.length) % circles.length;
+
+    if (rank === 0) {
+      // Dragging master: rotate all lines together
+      const delta = newAngle - circles[masterIndex].angle;
+      for (const c of circles) c.angle += delta;
+      circles[index].dist = newDist;
+    } else {
+      // Dragging non-master: master stays, step recalculates
+      const masterAngle = circles[masterIndex].angle;
+      let diff = newAngle - masterAngle;
+      diff = ((diff % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+      const newStep = diff / rank;
+      for (let i = 0; i < circles.length; i++) {
+        const r = (i - masterIndex + circles.length) % circles.length;
+        circles[i].angle = masterAngle + r * newStep;
+      }
+      circles[index].dist = newDist;
+    }
+    drawLines();
+  }
+
+  // ── Mouse events ──────────────────────────────────────────────────────────
+
+  canvas.addEventListener('mousedown', (e) => {
+    hideCirclePopupNow();
+    const pos = getCanvasPos(e);
+    const dx = pos.x - CX, dy = pos.y - CY;
+    if (Math.sqrt(dx * dx + dy * dy) > RADIUS) return;
+
+    if (!hasLines) {
+      initCircles(Math.atan2(dy, dx));
+      hasLines = true;
+      draggingIndex = 0;
+      dragStartPos = pos;
+      dragStartCircle = 0;
+      applyDrag(pos, 0);
+      canvas.style.cursor = 'grabbing';
+      return;
+    }
+
+    const hit = hitTest(pos);
+    draggingIndex = hit >= 0 ? hit : nearestCircle(pos);
+    dragStartCircle = hit;
+    dragStartPos = pos;
+    applyDrag(pos, draggingIndex);
+    canvas.style.cursor = 'grabbing';
+  });
+
+  document.addEventListener('mousemove', (e) => {
+    if (draggingIndex >= 0) {
+      applyDrag(getCanvasPos(e), draggingIndex);
+      return;
+    }
+    if (e.target === canvas) {
+      const pos = getCanvasPos(e);
+      const hit = hitTest(pos);
+      canvas.style.cursor = hit >= 0 ? 'grab' : 'crosshair';
+      if (fixedMode && hasLines && hit >= 0 && hit !== masterIndex) {
+        showCirclePopup(hit);
+      } else {
+        scheduleHideCirclePopup();
+      }
+    }
+  });
+
+  document.addEventListener('mouseup', () => {
+    if (draggingIndex >= 0) {
+      draggingIndex = -1;
+      dragStartPos = null;
+      dragStartCircle = -1;
+      canvas.style.cursor = 'crosshair';
+    }
+  });
+
+  // ── Touch events ──────────────────────────────────────────────────────────
+
+  canvas.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    const pos = getCanvasPos(e);
+    const dx = pos.x - CX, dy = pos.y - CY;
+    if (Math.sqrt(dx * dx + dy * dy) > RADIUS) return;
+    if (!hasLines) { initCircles(Math.atan2(dy, dx)); hasLines = true; }
+    const hit = hitTest(pos);
+    draggingIndex = hit >= 0 ? hit : nearestCircle(pos);
+    dragStartCircle = hit;
+    dragStartPos = pos;
+    applyDrag(pos, draggingIndex);
+  }, { passive: false });
+
+  canvas.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    if (draggingIndex >= 0) applyDrag(getCanvasPos(e), draggingIndex);
+  }, { passive: false });
+
+  canvas.addEventListener('touchend', (e) => {
+    if (fixedMode && dragStartCircle >= 0 && dragStartPos && draggingIndex >= 0) {
+      const pos = getCanvasPos({ touches: e.changedTouches });
+      const moved = Math.hypot(pos.x - dragStartPos.x, pos.y - dragStartPos.y);
+      if (moved < 6) {
+        masterIndex = dragStartCircle;
+        drawLines();
+      }
+    }
+    draggingIndex = -1;
+    dragStartPos = null;
+    dragStartCircle = -1;
+  });
+
+  // ── Controls ──────────────────────────────────────────────────────────────
+
+  lightnessSlider.addEventListener('input', () => {
+    lightness = lightnessSlider.value / 100;
+    drawWheel();
+    drawLines();
+  });
+
+  document.querySelectorAll('.mode-btn[data-mode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.mode-btn[data-mode]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const newMode = parseInt(btn.dataset.mode);
+      if (newMode === lineMode) return;
+      lineMode = newMode;
+      if (masterIndex >= lineMode) masterIndex = 0;
+      if (hasLines && circles.length > 0) {
+        const baseAngle = circles[0].angle;
+        const step = (2 * Math.PI) / lineMode;
+        circles = Array.from({ length: lineMode }, (_, i) =>
+          i < circles.length ? circles[i] : { angle: baseAngle + i * step, dist: MAX_DIST }
+        );
+      }
+      buildColorBlocks();
+      drawLines();
+    });
+  });
+
+  document.querySelectorAll('.mode-btn[data-sel]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.mode-btn[data-sel]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      fixedMode = btn.dataset.sel === 'fixed';
+      updateMasterState();
+      drawLines();
+    });
+  });
+
+  canvas.addEventListener('mouseleave', scheduleHideCirclePopup);
+  circlePopup.addEventListener('mouseenter', () => clearTimeout(popupHideTimer));
+  circlePopup.addEventListener('mouseleave', scheduleHideCirclePopup);
+  circlePopupBtn.addEventListener('click', () => {
+    if (popupTargetIndex >= 0) {
+      masterIndex = popupTargetIndex;
+      hideCirclePopupNow();
+      updateMasterState();
+      drawLines();
+    }
+  });
+
+  buildColorBlocks();
+  drawWheel();
+</script>
+</body>
+</html>
